@@ -1,945 +1,708 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-  <meta charset="UTF-8">
-  <title>H2 2026 — Nithin's Execution Tracker</title>
-  <style>
-    :root {
-      --bg: #0f1216;
-      --panel: #161b21;
-      --panel2: #1c232b;
-      --line: #2a323c;
-      --text: #e6e9ec;
-      --dim: #8b95a1;
-      --accent: #4fd1a5;
-      --accent-dim: #2c5c4c;
-      --warn: #e0a730;
-      --risk: #e05656;
-      --mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
-      --sans: 'Inter', -apple-system, Segoe UI, sans-serif;
-    }
+<meta charset="UTF-8">
+<title>H2 2026 — Nithin's Execution Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* Light neutral base — cool gray, not warm/cream. Chroma near-zero, slight cool tint. */
+    --bg-0: oklch(97.5% 0.004 250);
+    --bg-1: oklch(95% 0.008 252);
+    --bg-2: oklch(92% 0.012 254);
 
-    * {
-      box-sizing: border-box;
-    }
+    /* Glass surfaces */
+    --glass: rgb(255 255 255 / 0.58);
+    --glass-strong: rgb(255 255 255 / 0.78);
+    --glass-border: rgb(255 255 255 / 0.65);
+    --glass-shadow: 0 1px 0 rgb(255 255 255 / .6) inset, 0 18px 40px -20px rgb(30 41 59 / .18);
 
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: var(--sans);
-      margin: 0;
-      padding: 24px;
-      min-height: 100vh;
-    }
+    /* Ink — high contrast on light bg */
+    --ink: oklch(24% 0.02 258);
+    --ink-soft: oklch(38% 0.02 258);
+    --dim: oklch(45% 0.018 258);
+    --line: oklch(87% 0.012 254);
+    --line-soft: oklch(91% 0.008 254);
 
-    .wrap {
-      max-width: 960px;
-      margin: 0 auto;
-    }
+    /* Accent — teal/emerald, split into bg-safe and text-safe variants */
+    --accent: oklch(64% 0.13 168);
+    --accent-ink: oklch(38% 0.10 168);
+    --accent-soft: oklch(93% 0.045 168);
+    --accent-line: oklch(78% 0.08 168);
 
-    .topbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      border-bottom: 1px solid var(--line);
-      padding-bottom: 14px;
-      margin-bottom: 16px;
-    }
+    --warn: oklch(58% 0.15 65);
+    --warn-soft: oklch(93% 0.05 75);
+    --risk: oklch(54% 0.19 25);
+    --risk-soft: oklch(93% 0.045 25);
 
-    .topbar h1 {
-      font-size: 18px;
-      margin: 0;
-      font-weight: 600;
-    }
+    --mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+    --sans:'Plus Jakarta Sans',-apple-system,Segoe UI,sans-serif;
 
-    .topbar .sub {
-      font-family: var(--mono);
-      color: var(--dim);
-      font-size: 12px;
-      margin-top: 4px;
-    }
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  *{box-sizing:border-box;}
+  html{background:var(--bg-1);}
+  body{
+    color:var(--ink);font-family:var(--sans);margin:0;padding:24px;min-height:100vh;
+    background:
+      radial-gradient(1100px 620px at 8% -8%, oklch(93% 0.05 168 / .55), transparent 60%),
+      radial-gradient(900px 560px at 108% 8%, oklch(93% 0.045 260 / .55), transparent 55%),
+      radial-gradient(1000px 700px at 50% 118%, oklch(94% 0.04 75 / .35), transparent 60%),
+      linear-gradient(180deg, var(--bg-0), var(--bg-1) 55%, var(--bg-2));
+    background-attachment:fixed;
+  }
+  .wrap{max-width:960px;margin:0 auto;position:relative;}
 
-    .datebox {
-      text-align: right;
-      font-family: var(--mono);
-    }
+  ::selection{background:var(--accent-soft);color:var(--accent-ink);}
 
-    .datebox .big {
-      font-size: 22px;
-      color: var(--accent);
-      font-weight: 700;
-    }
+  /* ---------- top bar ---------- */
+  .topbar{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:20px;}
+  .topbar h1{font-size:19px;margin:0;font-weight:800;letter-spacing:-0.01em;color:var(--ink);}
+  .topbar .sub{font-family:var(--mono);color:var(--dim);font-size:12px;margin-top:5px;}
+  .datebox{text-align:right;font-family:var(--mono);}
+  .datebox .big{font-size:23px;color:var(--accent-ink);font-weight:700;}
+  .datebox .small{font-size:11px;color:var(--dim);}
 
-    .datebox .small {
-      font-size: 11px;
-      color: var(--dim);
-    }
+  /* ---------- tabs ---------- */
+  .tabs{display:flex;gap:8px;margin-bottom:18px;}
+  .tab{
+    background:var(--glass);backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);
+    border:1px solid var(--glass-border);color:var(--dim);padding:9px 16px;border-radius:10px;
+    font-family:var(--mono);font-size:12px;cursor:pointer;transition:all .28s var(--ease);
+    box-shadow:0 1px 0 rgb(255 255 255 / .5) inset;
+  }
+  .tab:hover{color:var(--ink);transform:translateY(-1px);}
+  .tab.active{color:var(--accent-ink);border-color:var(--accent-line);background:var(--accent-soft);box-shadow:0 6px 16px -8px oklch(64% 0.13 168 / .5), 0 1px 0 rgb(255 255 255 / .6) inset;}
+  .view{display:none;}
+  .view.active{display:block;animation:viewIn .5s var(--ease);}
+  @keyframes viewIn{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
 
-    .tabs {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 16px;
-    }
+  /* ---------- focus bar ---------- */
+  .focusbar{
+    background:linear-gradient(135deg, var(--accent-soft), var(--glass));
+    backdrop-filter:blur(16px) saturate(150%);-webkit-backdrop-filter:blur(16px) saturate(150%);
+    border:1px solid var(--glass-border);border-left:3px solid var(--accent);
+    border-radius:12px;padding:14px 18px;margin-bottom:20px;font-size:13px;color:var(--ink-soft);
+    box-shadow:var(--glass-shadow);
+  }
+  .focusbar b{color:var(--accent-ink);font-family:var(--mono);text-transform:uppercase;font-size:11px;letter-spacing:.5px;}
 
-    .tab {
-      background: var(--panel);
-      border: 1px solid var(--line);
-      color: var(--dim);
-      padding: 8px 14px;
-      border-radius: 6px;
-      font-family: var(--mono);
-      font-size: 12px;
-      cursor: pointer;
-    }
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;}
+  @media(max-width:640px){.grid{grid-template-columns:1fr;}}
 
-    .tab.active {
-      color: var(--accent);
-      border-color: var(--accent-dim);
-      background: var(--panel2);
-    }
+  /* ---------- glass card ---------- */
+  .card{
+    position:relative;isolation:isolate;overflow:hidden;
+    background:var(--glass);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);
+    border:1px solid var(--glass-border);border-radius:14px;padding:18px;margin-bottom:16px;
+    box-shadow:var(--glass-shadow);
+    transition:box-shadow .35s var(--ease), transform .35s var(--ease);
+  }
+  .card::before{
+    content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+    background:radial-gradient(420px 160px at 12% 0%, rgb(255 255 255 / .65), transparent 55%);
+  }
+  .card:hover{box-shadow:0 24px 48px -24px rgb(30 41 59 / .22), 0 1px 0 rgb(255 255 255 / .6) inset;}
+  .card h2{font-size:11.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--dim);margin:0 0 12px 0;font-family:var(--mono);font-weight:600;}
 
-    .view {
-      display: none;
-    }
+  /* ---------- date nav ---------- */
+  .datenav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--line-soft);}
+  .datenav button{
+    background:var(--glass-strong);border:1px solid var(--line);color:var(--ink-soft);padding:6px 12px;border-radius:8px;
+    font-family:var(--mono);font-size:11px;cursor:pointer;transition:all .25s var(--ease);
+  }
+  .datenav button:hover:not(:disabled){border-color:var(--accent-line);color:var(--accent-ink);background:var(--accent-soft);transform:translateY(-1px);}
+  .datenav button:active:not(:disabled){transform:translateY(0);}
+  .datenav button:disabled{opacity:.35;cursor:not-allowed;}
+  .datenav-label{font-family:var(--mono);font-size:12px;color:var(--dim);text-align:center;flex:1;transition:color .25s var(--ease);}
+  .datenav-label.is-today{color:var(--accent-ink);font-weight:600;}
+  .datenav-label.is-future-locked{color:var(--warn);}
 
-    .view.active {
-      display: block;
-    }
+  /* ---------- checklist items ---------- */
+  .item{
+    display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid var(--line-soft);
+    border-radius:8px;transition:background .2s var(--ease);
+    animation:itemIn .4s var(--ease) backwards;
+  }
+  .item:hover{background:rgb(255 255 255 / .5);}
+  .item:nth-child(1){animation-delay:.02s;} .item:nth-child(2){animation-delay:.05s;}
+  .item:nth-child(3){animation-delay:.08s;} .item:nth-child(4){animation-delay:.11s;}
+  .item:nth-child(5){animation-delay:.14s;} .item:nth-child(6){animation-delay:.17s;}
+  .item:nth-child(7){animation-delay:.20s;} .item:nth-child(8){animation-delay:.23s;}
+  .item:nth-child(9){animation-delay:.26s;} .item:nth-child(10){animation-delay:.29s;}
+  @keyframes itemIn{from{opacity:0;transform:translateX(-6px);}to{opacity:1;transform:translateX(0);}}
+  .item:last-child{border-bottom:none;}
+  .item label{flex:1;font-size:13.5px;cursor:pointer;color:var(--ink-soft);}
+  input[type=checkbox]{
+    width:18px;height:18px;accent-color:var(--accent);cursor:pointer;flex-shrink:0;
+    transition:transform .18s var(--ease);
+  }
+  input[type=checkbox]:hover{transform:scale(1.08);}
+  input[type=number]{
+    background:var(--glass-strong);border:1px solid var(--line);color:var(--ink);padding:6px 9px;
+    border-radius:7px;font-family:var(--mono);font-size:12px;width:70px;transition:border-color .2s var(--ease);
+  }
+  input[type=number]:focus{outline:none;border-color:var(--accent-line);box-shadow:0 0 0 3px var(--accent-soft);}
 
-    .focusbar {
-      background: var(--panel2);
-      border: 1px solid var(--accent-dim);
-      border-left: 3px solid var(--accent);
-      border-radius: 4px;
-      padding: 12px 16px;
-      margin-bottom: 20px;
-      font-size: 13px;
-    }
+  /* ---------- streaks ---------- */
+  .streaks{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;}
+  .streak{
+    background:var(--glass);backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);
+    border:1px solid var(--glass-border);border-radius:12px;padding:12px 14px;flex:1;min-width:110px;text-align:center;
+    box-shadow:var(--glass-shadow);transition:transform .3s var(--ease), box-shadow .3s var(--ease);
+  }
+  .streak:hover{transform:translateY(-2px);}
+  .streak .n{font-family:var(--mono);font-size:23px;font-weight:700;color:var(--accent-ink);}
+  .streak.risk .n{color:var(--risk);}
+  .streak .lbl{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.4px;margin-top:3px;}
 
-    .focusbar b {
-      color: var(--accent);
-      font-family: var(--mono);
-      text-transform: uppercase;
-      font-size: 11px;
-      letter-spacing: .5px;
-    }
+  /* ---------- tables ---------- */
+  table{width:100%;border-collapse:collapse;font-size:12px;}
+  th,td{padding:7px 8px;text-align:left;border-bottom:1px solid var(--line-soft);}
+  th{color:var(--dim);font-weight:600;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.4px;}
+  td.num{font-family:var(--mono);color:var(--ink-soft);}
+  .bar-outer{background:var(--line-soft);border-radius:99px;height:8px;width:100%;overflow:hidden;}
+  .bar-inner{background:linear-gradient(90deg, var(--accent), var(--accent-ink));height:100%;border-radius:99px;transition:width .7s var(--ease);}
+  .pct{font-family:var(--mono);font-size:11px;color:var(--dim);white-space:nowrap;}
 
-    .grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 16px;
-      margin-bottom: 16px;
-    }
+  /* ---------- money form ---------- */
+  .moneyform{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
+  .moneyform input{flex:1;min-width:100px;}
+  .moneyform button{
+    background:linear-gradient(135deg, var(--accent), var(--accent-ink));color:oklch(98% 0.01 168);border:none;
+    padding:8px 16px;border-radius:8px;font-family:var(--mono);font-size:12px;font-weight:700;cursor:pointer;
+    transition:transform .22s var(--ease), box-shadow .22s var(--ease);box-shadow:0 6px 16px -8px oklch(64% 0.13 168 / .6);
+  }
+  .moneyform button:hover{transform:translateY(-1px);box-shadow:0 10px 22px -10px oklch(64% 0.13 168 / .65);}
+  .moneyform button:active{transform:translateY(0);}
 
-    @media(max-width:640px) {
-      .grid {
-        grid-template-columns: 1fr;
-      }
-    }
+  .phase-table td, .phase-table th{font-size:11px;}
+  .phase-current{background:var(--accent-soft);border-radius:6px;}
+  .phase-current td{color:var(--accent-ink);font-weight:600;}
 
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: 6px;
-      padding: 16px;
-      margin-bottom: 16px;
-    }
+  footer{color:var(--dim);font-size:11px;text-align:center;margin-top:24px;font-family:var(--mono);}
+  .savebadge{
+    position:fixed;bottom:18px;right:18px;background:var(--glass-strong);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+    border:1px solid var(--accent-line);color:var(--accent-ink);font-family:var(--mono);font-size:11px;padding:8px 14px;
+    border-radius:20px;opacity:0;transform:translateY(6px);transition:opacity .3s var(--ease), transform .3s var(--ease);
+    pointer-events:none;box-shadow:var(--glass-shadow);
+  }
+  .savebadge.show{opacity:1;transform:translateY(0);}
+  .savebadge.err{border-color:var(--risk);color:var(--risk);}
+  .config-warn{
+    background:var(--risk-soft);border:1px solid var(--risk);color:oklch(40% 0.17 25);
+    padding:11px 15px;border-radius:10px;font-size:12px;margin-bottom:16px;font-family:var(--mono);
+  }
 
-    .card h2 {
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: .6px;
-      color: var(--dim);
-      margin: 0 0 12px 0;
-      font-family: var(--mono);
-    }
+  /* ---------- decorative background orbs ---------- */
+  .orb{position:fixed;border-radius:50%;filter:blur(70px);pointer-events:none;z-index:-1;opacity:.5;}
+  .orb-1{width:420px;height:420px;top:-140px;left:-120px;background:oklch(80% 0.09 168);}
+  .orb-2{width:380px;height:380px;top:120px;right:-160px;background:oklch(82% 0.07 260);}
+  .orb-3{width:340px;height:340px;bottom:-140px;left:30%;background:oklch(85% 0.07 75);}
 
-    .datenav {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 10px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--line);
+  @media (prefers-reduced-motion: reduce){
+    .view.active, .item, .card, .tab, .streak, .datenav button, .moneyform button, input[type=checkbox]{
+      animation:none !important;transition:none !important;
     }
-
-    .datenav button {
-      background: var(--panel2);
-      border: 1px solid var(--line);
-      color: var(--text);
-      padding: 5px 10px;
-      border-radius: 4px;
-      font-family: var(--mono);
-      font-size: 11px;
-      cursor: pointer;
-    }
-
-    .datenav button:hover:not(:disabled) {
-      border-color: var(--accent-dim);
-      color: var(--accent);
-    }
-
-    .datenav button:disabled {
-      opacity: .35;
-      cursor: not-allowed;
-    }
-
-    .datenav-label {
-      font-family: var(--mono);
-      font-size: 12px;
-      color: var(--dim);
-      text-align: center;
-      flex: 1;
-    }
-
-    .datenav-label.is-today {
-      color: var(--accent);
-    }
-
-    .datenav-label.is-future-locked {
-      color: var(--warn);
-    }
-
-    .item {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 7px 0;
-      border-bottom: 1px solid var(--line);
-    }
-
-    .item:last-child {
-      border-bottom: none;
-    }
-
-    .item label {
-      flex: 1;
-      font-size: 13px;
-      cursor: pointer;
-    }
-
-    input[type=checkbox] {
-      width: 17px;
-      height: 17px;
-      accent-color: var(--accent);
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-
-    input[type=number] {
-      background: var(--panel2);
-      border: 1px solid var(--line);
-      color: var(--text);
-      padding: 5px 8px;
-      border-radius: 4px;
-      font-family: var(--mono);
-      font-size: 12px;
-      width: 70px;
-    }
-
-    .streaks {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-bottom: 16px;
-    }
-
-    .streak {
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: 6px;
-      padding: 10px 14px;
-      flex: 1;
-      min-width: 110px;
-      text-align: center;
-    }
-
-    .streak .n {
-      font-family: var(--mono);
-      font-size: 22px;
-      font-weight: 700;
-      color: var(--accent);
-    }
-
-    .streak.risk .n {
-      color: var(--risk);
-    }
-
-    .streak .lbl {
-      font-size: 10px;
-      color: var(--dim);
-      text-transform: uppercase;
-      letter-spacing: .4px;
-      margin-top: 2px;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12px;
-    }
-
-    th,
-    td {
-      padding: 6px 8px;
-      text-align: left;
-      border-bottom: 1px solid var(--line);
-    }
-
-    th {
-      color: var(--dim);
-      font-weight: 500;
-      font-family: var(--mono);
-      font-size: 10px;
-      text-transform: uppercase;
-    }
-
-    td.num {
-      font-family: var(--mono);
-    }
-
-    .bar-outer {
-      background: var(--panel2);
-      border-radius: 3px;
-      height: 8px;
-      width: 100%;
-      overflow: hidden;
-    }
-
-    .bar-inner {
-      background: var(--accent);
-      height: 100%;
-    }
-
-    .pct {
-      font-family: var(--mono);
-      font-size: 11px;
-      color: var(--dim);
-      white-space: nowrap;
-    }
-
-    .moneyform {
-      display: flex;
-      gap: 8px;
-      margin-top: 10px;
-      flex-wrap: wrap;
-    }
-
-    .moneyform input {
-      flex: 1;
-      min-width: 100px;
-    }
-
-    .moneyform button {
-      background: var(--accent);
-      color: #0a1a14;
-      border: none;
-      padding: 7px 14px;
-      border-radius: 4px;
-      font-family: var(--mono);
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .moneyform button:hover {
-      opacity: .85;
-    }
-
-    .phase-table td,
-    .phase-table th {
-      font-size: 11px;
-    }
-
-    .phase-current {
-      background: var(--accent-dim);
-    }
-
-    footer {
-      color: var(--dim);
-      font-size: 11px;
-      text-align: center;
-      margin-top: 24px;
-      font-family: var(--mono);
-    }
-
-    .savebadge {
-      position: fixed;
-      bottom: 18px;
-      right: 18px;
-      background: var(--panel2);
-      border: 1px solid var(--accent-dim);
-      color: var(--accent);
-      font-family: var(--mono);
-      font-size: 11px;
-      padding: 6px 12px;
-      border-radius: 20px;
-      opacity: 0;
-      transition: opacity .3s;
-      pointer-events: none;
-    }
-
-    .savebadge.show {
-      opacity: 1;
-    }
-
-    .savebadge.err {
-      border-color: var(--risk);
-      color: var(--risk);
-    }
-
-    .config-warn {
-      background: #3a1f1f;
-      border: 1px solid var(--risk);
-      color: var(--risk);
-      padding: 10px 14px;
-      border-radius: 4px;
-      font-size: 12px;
-      margin-bottom: 16px;
-      font-family: var(--mono);
-    }
-  </style>
+  }
+</style>
 </head>
-
 <body>
-  <div class="wrap">
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="orb orb-3"></div>
+<div class="wrap">
 
-    <!-- ===== CONFIG: fill these in from Supabase Settings > API ===== -->
-    <script>
-      const SUPABASE_URL = "https://bcqiefdwiswfaoilbrnb.supabase.co";
-      const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJjcWllZmR3aXN3ZmFvaWxicm5iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM0OTc3NzcsImV4cCI6MjA5OTA3Mzc3N30.81IkA859u9HjIlyRN2WLYIzKxV2rXZywhS2nGX2W4tQ";
-    </script>
-    <!-- =============================================================== -->
-
-    <div id="configWarn" class="config-warn" style="display:none;">
-      Config not set. Edit SUPABASE_URL / SUPABASE_ANON_KEY at top of file.
-    </div>
-
-    <div class="topbar">
-      <div>
-        <h1>H2 2026 EXECUTION TRACKER</h1>
-        <div class="sub">Nithin — health / money / learning / relationship / stop-list</div>
-      </div>
-      <div class="datebox">
-        <div class="big" id="todayBig">--</div>
-        <div class="small" id="todaySmall">loading</div>
-      </div>
-    </div>
-
-    <div class="tabs">
-      <div class="tab active" data-view="today">Today</div>
-      <div class="tab" data-view="weekly">Weekly Review</div>
-      <div class="tab" data-view="monthly">Monthly Review</div>
-    </div>
-
-    <!-- ===================== TODAY VIEW ===================== -->
-    <div class="view active" id="view-today">
-      <div class="focusbar" id="focusBar"><b>Non-negotiable this month</b><br><span id="focusText">Loading...</span>
-      </div>
-      <div class="streaks" id="streakRow"></div>
-      <div class="grid">
-        <div class="card">
-          <h2>Daily — background (Jul 1 onward)</h2>
-          <div class="datenav">
-            <button id="prevDayBtn" onclick="navDay(-1)">&larr; Prev</button>
-            <span class="datenav-label" id="dailyDateLabel"></span>
-            <button id="nextDayBtn" onclick="navDay(1)">Next &rarr;</button>
-          </div>
-          <div id="dailyList"></div>
-        </div>
-        <div class="card">
-          <h2>Weekly — this week (Mon–Sun)</h2>
-          <div id="weeklyList"></div>
-          <h2 style="margin-top:16px;">Loan &amp; income log</h2>
-          <table id="moneyTable">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Loan bal (₹)</th>
-                <th>Income (₹)</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-          <div class="moneyform">
-            <input type="number" id="loanInput" placeholder="Loan balance ₹">
-            <input type="number" id="incomeInput" placeholder="Monthly income ₹">
-            <button onclick="logMoney()">Log</button>
-          </div>
-        </div>
-      </div>
-      <div class="card">
-        <h2>6-month phase plan</h2>
-        <table class="phase-table">
-          <thead>
-            <tr>
-              <th>Month</th>
-              <th>Non-negotiable</th>
-              <th>Start</th>
-              <th>Normal by</th>
-              <th>Automatic by</th>
-            </tr>
-          </thead>
-          <tbody id="phaseBody"></tbody>
-        </table>
-      </div>
-      <div class="card">
-        <h2>Dec 31 targets</h2>
-        <table>
-          <tr>
-            <td>Loan</td>
-            <td>₹5,00,000+ paid (full clear ~Q1 2027)</td>
-          </tr>
-          <tr>
-            <td>Income</td>
-            <td>₹2,00,000/mo (hike + consulting)</td>
-          </tr>
-          <tr>
-            <td>Cert</td>
-            <td>Claude Code Architect — exam done</td>
-          </tr>
-          <tr>
-            <td>Relationship</td>
-            <td>Daughter proud / mom checked-in daily / wife weekly</td>
-          </tr>
-          <tr>
-            <td>Self</td>
-            <td>No self-undermining pattern / no-porn streak intact</td>
-          </tr>
-        </table>
-      </div>
-    </div>
-
-    <!-- ===================== WEEKLY REVIEW VIEW ===================== -->
-    <div class="view" id="view-weekly">
-      <div class="card">
-        <h2>This week completion (<span id="weeklyRangeLbl"></span>)</h2>
-        <div id="weeklyBars"></div>
-      </div>
-      <div class="card">
-        <h2>Weekly commitments</h2>
-        <div id="weeklyReviewItems"></div>
-      </div>
-      <div class="card">
-        <h2>Cert study hours (this week)</h2>
-        <div id="weeklyCertHours" class="pct"></div>
-      </div>
-    </div>
-
-    <!-- ===================== MONTHLY REVIEW VIEW ===================== -->
-    <div class="view" id="view-monthly">
-      <div class="card">
-        <h2>Month completion (<span id="monthlyRangeLbl"></span>)</h2>
-        <div id="monthlyBars"></div>
-      </div>
-      <div class="card">
-        <h2>Cert study — cumulative hours this month</h2>
-        <div id="monthlyCertHours" class="pct"></div>
-      </div>
-      <div class="card">
-        <h2>Loan / income trend this month</h2>
-        <table id="monthlyMoneyTable">
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Loan bal (₹)</th>
-              <th>Income (₹)</th>
-            </tr>
-          </thead>
-          <tbody></tbody>
-        </table>
-        <div class="pct" id="monthlyMoneyDelta" style="margin-top:8px;"></div>
-      </div>
-    </div>
-
-    <footer>Data stored in Supabase. Accessible from any device via this page's URL.</footer>
-  </div>
-  <div class="savebadge" id="saveBadge">saved</div>
-
+  <!-- ===== CONFIG: fill these in from Supabase Settings > API ===== -->
   <script>
-    const DAILY_ITEMS = [
-      { id: 'sleep11', label: 'Sleep by 11pm' },
-      { id: 'wake6', label: 'Wake 6am' },
-      { id: 'aibasics', label: 'AI basics 20-30min' },
-      { id: 'callmom', label: 'Call mom' },
-      { id: 'daughtertime', label: '30min no-phone w/ daughter' },
-      { id: 'noporn', label: 'No porn/masturbation' },
-      { id: 'nojunk', label: 'No junk food (target 4x/wk)' },
-      { id: 'workout', label: 'Workout (gym/run/cycle)' },
-      { id: 'steps10k', label: '10k steps' },
-      { id: 'certstudy', label: 'Cert study 30min (from Sep, 5x/wk)', fromMonth: 9, hasHours: true },
-    ];
-    const WEEKLY_ITEMS = [
-      { id: 'wife_intimacy', label: 'Wife — intimacy this week' },
-      { id: 'checkin', label: 'Accountability check-in (Sunday)' },
-      { id: 'income_action', label: 'Income lever action (outreach/consulting lead)' },
-    ];
-    const PHASES = [
-      { m: 'Jul', focus: 'Sleep 11pm / wake 6am', start: 'Jul 1', normal: 'Jul 21', auto: 'Sep 1', monthNum: 7 },
-      { m: 'Aug', focus: 'Gym 2x/wk (re-entry, TT stays)', start: 'Aug 1', normal: 'Aug 21', auto: 'Sep 15', monthNum: 8 },
-      { m: 'Sep', focus: 'Gym 4x/wk + 10k steps + cert study starts', start: 'Sep 1', normal: 'Sep 21', auto: 'Oct 15', monthNum: 9 },
-      { m: 'Oct', focus: 'Loan aggressive push + income checkpoint #1', start: 'Oct 1', normal: 'Oct 21', auto: 'ongoing', monthNum: 10 },
-      { m: 'Nov', focus: 'Cert exam/practice + income checkpoint #2', start: 'Nov 1', normal: 'Nov 21', auto: 'Dec 1', monthNum: 11 },
-      { m: 'Dec', focus: 'Final review — loan, income, self-worth', start: '—', normal: '—', auto: '—', monthNum: 12 },
-    ];
+    const SUPABASE_URL = "https://bcqiefdwiswfaoilbrnb.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJjcWllZmR3aXN3ZmFvaWxicm5iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM0OTc3NzcsImV4cCI6MjA5OTA3Mzc3N30.81IkA859u9HjIlyRN2WLYIzKxV2rXZywhS2nGX2W4tQ";
+  </script>
+  <!-- =============================================================== -->
 
-    function pad(n) { return n < 10 ? '0' + n : '' + n; }
-    function dateKey(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
-    function isoWeekKey(d) {
-      const dt = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-      const day = (dt.getUTCDay() + 6) % 7;
-      dt.setUTCDate(dt.getUTCDate() - day + 3);
-      const firstThu = new Date(Date.UTC(dt.getUTCFullYear(), 0, 4));
-      const week = 1 + Math.round(((dt - firstThu) / 86400000 - 3 + ((firstThu.getUTCDay() + 6) % 7)) / 7);
-      return dt.getUTCFullYear() + '-W' + pad(week);
+  <div id="configWarn" class="config-warn" style="display:none;">
+    Config not set. Edit SUPABASE_URL / SUPABASE_ANON_KEY at top of file.
+  </div>
+
+  <div class="topbar">
+    <div>
+      <h1>H2 2026 EXECUTION TRACKER</h1>
+      <div class="sub">Nithin — health / money / learning / relationship / stop-list</div>
+    </div>
+    <div class="datebox">
+      <div class="big" id="todayBig">--</div>
+      <div class="small" id="todaySmall">loading</div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-view="today">Today</div>
+    <div class="tab" data-view="weekly">Weekly Review</div>
+    <div class="tab" data-view="monthly">Monthly Review</div>
+  </div>
+
+  <!-- ===================== TODAY VIEW ===================== -->
+  <div class="view active" id="view-today">
+    <div class="focusbar" id="focusBar"><b>Non-negotiable this month</b><br><span id="focusText">Loading...</span></div>
+    <div class="streaks" id="streakRow"></div>
+    <div class="grid">
+      <div class="card">
+        <h2>Daily — background (Jul 1 onward)</h2>
+        <div class="datenav">
+          <button id="prevDayBtn" onclick="navDay(-1)">&larr; Prev</button>
+          <span class="datenav-label" id="dailyDateLabel"></span>
+          <button id="nextDayBtn" onclick="navDay(1)">Next &rarr;</button>
+        </div>
+        <div id="dailyList"></div>
+      </div>
+      <div class="card">
+        <h2>Weekly — this week (Mon–Sun)</h2>
+        <div id="weeklyList"></div>
+        <h2 style="margin-top:16px;">Loan &amp; income log</h2>
+        <table id="moneyTable"><thead><tr><th>Date</th><th>Loan bal (₹)</th><th>Income (₹)</th></tr></thead><tbody></tbody></table>
+        <div class="moneyform">
+          <input type="number" id="loanInput" placeholder="Loan balance ₹">
+          <input type="number" id="incomeInput" placeholder="Monthly income ₹">
+          <button onclick="logMoney()">Log</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>6-month phase plan</h2>
+      <table class="phase-table"><thead><tr><th>Month</th><th>Non-negotiable</th><th>Start</th><th>Normal by</th><th>Automatic by</th></tr></thead><tbody id="phaseBody"></tbody></table>
+    </div>
+    <div class="card">
+      <h2>Dec 31 targets</h2>
+      <table>
+        <tr><td>Loan</td><td>₹5,00,000+ paid (full clear ~Q1 2027)</td></tr>
+        <tr><td>Income</td><td>₹2,00,000/mo (hike + consulting)</td></tr>
+        <tr><td>Cert</td><td>Claude Code Architect — exam done</td></tr>
+        <tr><td>Relationship</td><td>Daughter proud / mom checked-in daily / wife weekly</td></tr>
+        <tr><td>Self</td><td>No self-undermining pattern / no-porn streak intact</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===================== WEEKLY REVIEW VIEW ===================== -->
+  <div class="view" id="view-weekly">
+    <div class="card">
+      <h2>This week completion (<span id="weeklyRangeLbl"></span>)</h2>
+      <div id="weeklyBars"></div>
+    </div>
+    <div class="card">
+      <h2>Weekly commitments</h2>
+      <div id="weeklyReviewItems"></div>
+    </div>
+    <div class="card">
+      <h2>Cert study hours (this week)</h2>
+      <div id="weeklyCertHours" class="pct"></div>
+    </div>
+  </div>
+
+  <!-- ===================== MONTHLY REVIEW VIEW ===================== -->
+  <div class="view" id="view-monthly">
+    <div class="card">
+      <h2>Month completion (<span id="monthlyRangeLbl"></span>)</h2>
+      <div id="monthlyBars"></div>
+    </div>
+    <div class="card">
+      <h2>Cert study — cumulative hours this month</h2>
+      <div id="monthlyCertHours" class="pct"></div>
+    </div>
+    <div class="card">
+      <h2>Loan / income trend this month</h2>
+      <table id="monthlyMoneyTable"><thead><tr><th>Date</th><th>Loan bal (₹)</th><th>Income (₹)</th></tr></thead><tbody></tbody></table>
+      <div class="pct" id="monthlyMoneyDelta" style="margin-top:8px;"></div>
+    </div>
+  </div>
+
+  <footer>Data stored in Supabase. Accessible from any device via this page's URL.</footer>
+</div>
+<div class="savebadge" id="saveBadge">saved</div>
+
+<script>
+const DAILY_ITEMS = [
+  {id:'sleep11', label:'Sleep by 11pm'},
+  {id:'wake6', label:'Wake 6am'},
+  {id:'aibasics', label:'AI basics 20-30min'},
+  {id:'callmom', label:'Call mom'},
+  {id:'daughtertime', label:'30min no-phone w/ daughter'},
+  {id:'noporn', label:'No porn/masturbation'},
+  {id:'nojunk', label:'No junk food (target 4x/wk)'},
+  {id:'workout', label:'Workout (gym/run/cycle)'},
+  {id:'steps10k', label:'10k steps'},
+  {id:'certstudy', label:'Cert study 30min (from Sep, 5x/wk)', fromMonth:9, hasHours:true},
+];
+const WEEKLY_ITEMS = [
+  {id:'wife_intimacy', label:'Wife — intimacy this week'},
+  {id:'checkin', label:'Accountability check-in (Sunday)'},
+  {id:'income_action', label:'Income lever action (outreach/consulting lead)'},
+];
+const PHASES = [
+  {m:'Jul', focus:'Sleep 11pm / wake 6am', start:'Jul 1', normal:'Jul 21', auto:'Sep 1', monthNum:7},
+  {m:'Aug', focus:'Gym 2x/wk (re-entry, TT stays)', start:'Aug 1', normal:'Aug 21', auto:'Sep 15', monthNum:8},
+  {m:'Sep', focus:'Gym 4x/wk + 10k steps + cert study starts', start:'Sep 1', normal:'Sep 21', auto:'Oct 15', monthNum:9},
+  {m:'Oct', focus:'Loan aggressive push + income checkpoint #1', start:'Oct 1', normal:'Oct 21', auto:'ongoing', monthNum:10},
+  {m:'Nov', focus:'Cert exam/practice + income checkpoint #2', start:'Nov 1', normal:'Nov 21', auto:'Dec 1', monthNum:11},
+  {m:'Dec', focus:'Final review — loan, income, self-worth', start:'—', normal:'—', auto:'—', monthNum:12},
+];
+
+function pad(n){return n<10?'0'+n:''+n;}
+function dateKey(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function isoWeekKey(d){
+  const dt = new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));
+  const day = (dt.getUTCDay()+6)%7;
+  dt.setUTCDate(dt.getUTCDate()-day+3);
+  const firstThu = new Date(Date.UTC(dt.getUTCFullYear(),0,4));
+  const week = 1+Math.round(((dt-firstThu)/86400000-3+((firstThu.getUTCDay()+6)%7))/7);
+  return dt.getUTCFullYear()+'-W'+pad(week);
+}
+function weekBounds(d){
+  const dt = new Date(d);
+  const day = (dt.getDay()+6)%7; // 0=Mon
+  const mon = new Date(dt); mon.setDate(dt.getDate()-day);
+  const sun = new Date(mon); sun.setDate(mon.getDate()+6);
+  return [mon, sun];
+}
+
+const today = new Date();
+const todayKey = dateKey(today);
+const weekKey = isoWeekKey(today);
+const [weekMon, weekSun] = weekBounds(today);
+const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+const monthEnd = new Date(today.getFullYear(), today.getMonth()+1, 0);
+
+// Daily checklist can navigate to past days to backfill missed entries.
+// Tracking starts Jul 1 2026; cannot navigate past today.
+const TRACK_START = new Date(2026, 6, 1);
+let selectedDate = new Date(today);
+function selectedDateKey(){ return dateKey(selectedDate); }
+
+document.getElementById('todayBig').textContent = today.toLocaleDateString('en-GB',{day:'2-digit',month:'short'});
+document.getElementById('todaySmall').textContent = today.toLocaleDateString('en-GB',{weekday:'long',year:'numeric'});
+
+if(SUPABASE_URL.includes('YOUR-PROJECT') || SUPABASE_ANON_KEY.includes('YOUR-ANON-KEY')){
+  document.getElementById('configWarn').style.display='block';
+}
+
+// ---------- Supabase REST helpers ----------
+const SB_HEADERS = {
+  'apikey': SUPABASE_ANON_KEY,
+  'Authorization': 'Bearer '+SUPABASE_ANON_KEY,
+  'Content-Type': 'application/json'
+};
+async function sbGet(table, query){
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?${query}`, {headers: SB_HEADERS});
+  if(!r.ok) throw new Error('GET '+table+' failed: '+r.status);
+  return r.json();
+}
+async function sbUpsert(table, row, conflictCol){
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?on_conflict=${conflictCol}`, {
+    method:'POST',
+    headers: {...SB_HEADERS, 'Prefer':'resolution=merge-duplicates,return=minimal'},
+    body: JSON.stringify(row)
+  });
+  if(!r.ok) throw new Error('UPSERT '+table+' failed: '+r.status);
+}
+async function sbInsert(table, row){
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}`, {
+    method:'POST',
+    headers: {...SB_HEADERS, 'Prefer':'return=minimal'},
+    body: JSON.stringify(row)
+  });
+  if(!r.ok) throw new Error('INSERT '+table+' failed: '+r.status);
+}
+
+let dailyData = {};
+let weeklyData = {};
+
+function showSaved(err){
+  const b=document.getElementById('saveBadge');
+  b.classList.toggle('err', !!err);
+  b.textContent = err ? 'save failed' : 'saved';
+  b.classList.add('show');
+  clearTimeout(showSaved._t);
+  showSaved._t=setTimeout(()=>b.classList.remove('show'),1500);
+}
+
+// ---------- Tabs ----------
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.onclick = ()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('view-'+tab.dataset.view).classList.add('active');
+    if(tab.dataset.view==='weekly') renderWeeklyReview();
+    if(tab.dataset.view==='monthly') renderMonthlyReview();
+  };
+});
+
+// ---------- Today view ----------
+async function loadDailyForSelected(){
+  const k = selectedDateKey();
+  try{
+    const rows = await sbGet('daily_logs', `date=eq.${k}&select=*`);
+    dailyData = rows[0] || {date: k};
+  }catch(e){ dailyData = {date: k}; console.error(e); }
+  renderDateNav();
+  renderDaily();
+}
+
+async function loadToday(){
+  await loadDailyForSelected();
+  try{
+    const rows = await sbGet('weekly_logs', `week_key=eq.${weekKey}&select=*`);
+    weeklyData = rows[0] || {week_key: weekKey};
+  }catch(e){ weeklyData = {week_key: weekKey}; console.error(e); }
+  renderWeekly();
+  computeStreaks();
+}
+
+function renderDateNav(){
+  const k = selectedDateKey();
+  const label = document.getElementById('dailyDateLabel');
+  const isToday = k === todayKey;
+  const dispDate = selectedDate.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',weekday:'short'});
+  label.textContent = isToday ? dispDate+' (Today)' : dispDate;
+  label.className = 'datenav-label'+(isToday?' is-today':'');
+  document.getElementById('prevDayBtn').disabled = dateKey(selectedDate) <= dateKey(TRACK_START);
+  document.getElementById('nextDayBtn').disabled = isToday;
+}
+
+function navDay(delta){
+  const next = new Date(selectedDate);
+  next.setDate(next.getDate()+delta);
+  if(dateKey(next) < dateKey(TRACK_START)) return;
+  if(dateKey(next) > todayKey) return;
+  selectedDate = next;
+  loadDailyForSelected();
+}
+
+function renderDaily(){
+  const currentMonth = selectedDate.getMonth()+1;
+  const el = document.getElementById('dailyList');
+  el.innerHTML = '';
+  DAILY_ITEMS.forEach(item=>{
+    if(item.fromMonth && currentMonth < item.fromMonth) return;
+    const row = document.createElement('div');
+    row.className='item';
+    const cb = document.createElement('input');
+    cb.type='checkbox';
+    cb.checked = !!dailyData[item.id];
+    cb.id = 'd_'+item.id;
+    cb.onchange = ()=>{ dailyData[item.id]=cb.checked; saveDaily(); };
+    const lbl = document.createElement('label');
+    lbl.htmlFor = cb.id;
+    lbl.textContent = item.label;
+    row.appendChild(cb); row.appendChild(lbl);
+    if(item.hasHours){
+      const hrs = document.createElement('input');
+      hrs.type='number'; hrs.step='0.25'; hrs.placeholder='hrs';
+      hrs.value = dailyData.cert_hours || '';
+      hrs.onchange = ()=>{ dailyData.cert_hours = parseFloat(hrs.value)||0; saveDaily(); };
+      row.appendChild(hrs);
     }
-    function weekBounds(d) {
-      const dt = new Date(d);
-      const day = (dt.getDay() + 6) % 7; // 0=Mon
-      const mon = new Date(dt); mon.setDate(dt.getDate() - day);
-      const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
-      return [mon, sun];
+    el.appendChild(row);
+  });
+}
+
+function renderWeekly(){
+  const el = document.getElementById('weeklyList');
+  el.innerHTML = '';
+  WEEKLY_ITEMS.forEach(item=>{
+    const row = document.createElement('div');
+    row.className='item';
+    const cb = document.createElement('input');
+    cb.type='checkbox';
+    cb.checked = !!weeklyData[item.id];
+    cb.id = 'w_'+item.id;
+    cb.onchange = ()=>{ weeklyData[item.id]=cb.checked; saveWeekly(); };
+    const lbl = document.createElement('label');
+    lbl.htmlFor = cb.id;
+    lbl.textContent = item.label;
+    row.appendChild(cb); row.appendChild(lbl);
+    el.appendChild(row);
+  });
+}
+
+async function saveDaily(){
+  dailyData.date = selectedDateKey();
+  try{ await sbUpsert('daily_logs', dailyData, 'date'); showSaved(); computeStreaks(); }
+  catch(e){ console.error(e); showSaved(true); }
+}
+async function saveWeekly(){
+  try{ await sbUpsert('weekly_logs', weeklyData, 'week_key'); showSaved(); }
+  catch(e){ console.error(e); showSaved(true); }
+}
+
+async function computeStreaks(){
+  const habits = [
+    {id:'noporn', label:'No-porn streak'},
+    {id:'wake6', label:'Wake 6am streak'},
+    {id:'workout', label:'Workout streak'},
+  ];
+  let rows = [];
+  try{
+    rows = await sbGet('daily_logs', `date=lte.${todayKey}&order=date.desc&limit=370&select=*`);
+  }catch(e){ console.error(e); }
+  const byDate = {};
+  rows.forEach(r=>{ byDate[r.date]=r; });
+  const results = {};
+  habits.forEach(h=>{
+    let streak = 0;
+    let d = new Date(today);
+    while(true){
+      const k = dateKey(d);
+      const r = byDate[k];
+      if(r && r[h.id]===true){ streak++; d.setDate(d.getDate()-1); }
+      else break;
+      if(streak>365) break;
     }
+    results[h.id]=streak;
+  });
+  const row = document.getElementById('streakRow');
+  row.innerHTML = '';
+  habits.forEach(h=>{
+    const n = results[h.id];
+    const div = document.createElement('div');
+    div.className = 'streak'+(n===0?' risk':'');
+    div.innerHTML = `<div class="n">${n}</div><div class="lbl">${h.label}</div>`;
+    row.appendChild(div);
+  });
+}
 
-    const today = new Date();
-    const todayKey = dateKey(today);
-    const weekKey = isoWeekKey(today);
-    const [weekMon, weekSun] = weekBounds(today);
-    const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
-    const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+function renderFocus(){
+  const m = today.getMonth()+1;
+  const phase = PHASES.find(p=>p.monthNum===m) || PHASES[PHASES.length-1];
+  document.getElementById('focusText').textContent = phase.focus + ' — normal by ' + phase.normal + ', automatic by ' + phase.auto;
+}
+function renderPhaseTable(){
+  const m = today.getMonth()+1;
+  const body = document.getElementById('phaseBody');
+  body.innerHTML='';
+  PHASES.forEach(p=>{
+    const tr = document.createElement('tr');
+    if(p.monthNum===m) tr.className='phase-current';
+    tr.innerHTML = `<td>${p.m}</td><td>${p.focus}</td><td>${p.start}</td><td>${p.normal}</td><td>${p.auto}</td>`;
+    body.appendChild(tr);
+  });
+}
 
-    // Daily checklist can navigate to past days to backfill missed entries.
-    // Tracking starts Jul 1 2026; cannot navigate past today.
-    const TRACK_START = new Date(2026, 6, 1);
-    let selectedDate = new Date(today);
-    function selectedDateKey() { return dateKey(selectedDate); }
-
-    document.getElementById('todayBig').textContent = today.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
-    document.getElementById('todaySmall').textContent = today.toLocaleDateString('en-GB', { weekday: 'long', year: 'numeric' });
-
-    if (SUPABASE_URL.includes('YOUR-PROJECT') || SUPABASE_ANON_KEY.includes('YOUR-ANON-KEY')) {
-      document.getElementById('configWarn').style.display = 'block';
-    }
-
-    // ---------- Supabase REST helpers ----------
-    const SB_HEADERS = {
-      'apikey': SUPABASE_ANON_KEY,
-      'Authorization': 'Bearer ' + SUPABASE_ANON_KEY,
-      'Content-Type': 'application/json'
-    };
-    async function sbGet(table, query) {
-      const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?${query}`, { headers: SB_HEADERS });
-      if (!r.ok) throw new Error('GET ' + table + ' failed: ' + r.status);
-      return r.json();
-    }
-    async function sbUpsert(table, row, conflictCol) {
-      const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?on_conflict=${conflictCol}`, {
-        method: 'POST',
-        headers: { ...SB_HEADERS, 'Prefer': 'resolution=merge-duplicates,return=minimal' },
-        body: JSON.stringify(row)
-      });
-      if (!r.ok) throw new Error('UPSERT ' + table + ' failed: ' + r.status);
-    }
-    async function sbInsert(table, row) {
-      const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}`, {
-        method: 'POST',
-        headers: { ...SB_HEADERS, 'Prefer': 'return=minimal' },
-        body: JSON.stringify(row)
-      });
-      if (!r.ok) throw new Error('INSERT ' + table + ' failed: ' + r.status);
-    }
-
-    let dailyData = {};
-    let weeklyData = {};
-
-    function showSaved(err) {
-      const b = document.getElementById('saveBadge');
-      b.classList.toggle('err', !!err);
-      b.textContent = err ? 'save failed' : 'saved';
-      b.classList.add('show');
-      clearTimeout(showSaved._t);
-      showSaved._t = setTimeout(() => b.classList.remove('show'), 1500);
-    }
-
-    // ---------- Tabs ----------
-    document.querySelectorAll('.tab').forEach(tab => {
-      tab.onclick = () => {
-        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-        tab.classList.add('active');
-        document.getElementById('view-' + tab.dataset.view).classList.add('active');
-        if (tab.dataset.view === 'weekly') renderWeeklyReview();
-        if (tab.dataset.view === 'monthly') renderMonthlyReview();
-      };
+async function loadMoneyLog(){
+  try{
+    const rows = await sbGet('money_log', `order=date.desc&limit=30&select=*`);
+    const tbody = document.querySelector('#moneyTable tbody');
+    tbody.innerHTML = '';
+    rows.forEach(e=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${e.date}</td><td class="num">${Number(e.loan||0).toLocaleString('en-IN')}</td><td class="num">${Number(e.income||0).toLocaleString('en-IN')}</td>`;
+      tbody.appendChild(tr);
     });
+  }catch(e){ console.error(e); }
+}
+async function logMoney(){
+  const loan = document.getElementById('loanInput').value;
+  const income = document.getElementById('incomeInput').value;
+  if(!loan && !income) return;
+  try{
+    await sbInsert('money_log', {date: todayKey, loan: loan||null, income: income||null});
+    document.getElementById('loanInput').value='';
+    document.getElementById('incomeInput').value='';
+    showSaved();
+    loadMoneyLog();
+  }catch(e){ console.error(e); showSaved(true); }
+}
 
-    // ---------- Today view ----------
-    async function loadDailyForSelected() {
-      const k = selectedDateKey();
-      try {
-        const rows = await sbGet('daily_logs', `date=eq.${k}&select=*`);
-        dailyData = rows[0] || { date: k };
-      } catch (e) { dailyData = { date: k }; console.error(e); }
-      renderDateNav();
-      renderDaily();
-    }
-
-    async function loadToday() {
-      await loadDailyForSelected();
-      try {
-        const rows = await sbGet('weekly_logs', `week_key=eq.${weekKey}&select=*`);
-        weeklyData = rows[0] || { week_key: weekKey };
-      } catch (e) { weeklyData = { week_key: weekKey }; console.error(e); }
-      renderWeekly();
-      computeStreaks();
-    }
-
-    function renderDateNav() {
-      const k = selectedDateKey();
-      const label = document.getElementById('dailyDateLabel');
-      const isToday = k === todayKey;
-      const dispDate = selectedDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', weekday: 'short' });
-      label.textContent = isToday ? dispDate + ' (Today)' : dispDate;
-      label.className = 'datenav-label' + (isToday ? ' is-today' : '');
-      document.getElementById('prevDayBtn').disabled = dateKey(selectedDate) <= dateKey(TRACK_START);
-      document.getElementById('nextDayBtn').disabled = isToday;
-    }
-
-    function navDay(delta) {
-      const next = new Date(selectedDate);
-      next.setDate(next.getDate() + delta);
-      if (dateKey(next) < dateKey(TRACK_START)) return;
-      if (dateKey(next) > todayKey) return;
-      selectedDate = next;
-      loadDailyForSelected();
-    }
-
-    function renderDaily() {
-      const currentMonth = selectedDate.getMonth() + 1;
-      const el = document.getElementById('dailyList');
-      el.innerHTML = '';
-      DAILY_ITEMS.forEach(item => {
-        if (item.fromMonth && currentMonth < item.fromMonth) return;
-        const row = document.createElement('div');
-        row.className = 'item';
-        const cb = document.createElement('input');
-        cb.type = 'checkbox';
-        cb.checked = !!dailyData[item.id];
-        cb.id = 'd_' + item.id;
-        cb.onchange = () => { dailyData[item.id] = cb.checked; saveDaily(); };
-        const lbl = document.createElement('label');
-        lbl.htmlFor = cb.id;
-        lbl.textContent = item.label;
-        row.appendChild(cb); row.appendChild(lbl);
-        if (item.hasHours) {
-          const hrs = document.createElement('input');
-          hrs.type = 'number'; hrs.step = '0.25'; hrs.placeholder = 'hrs';
-          hrs.value = dailyData.cert_hours || '';
-          hrs.onchange = () => { dailyData.cert_hours = parseFloat(hrs.value) || 0; saveDaily(); };
-          row.appendChild(hrs);
-        }
-        el.appendChild(row);
-      });
-    }
-
-    function renderWeekly() {
-      const el = document.getElementById('weeklyList');
-      el.innerHTML = '';
-      WEEKLY_ITEMS.forEach(item => {
-        const row = document.createElement('div');
-        row.className = 'item';
-        const cb = document.createElement('input');
-        cb.type = 'checkbox';
-        cb.checked = !!weeklyData[item.id];
-        cb.id = 'w_' + item.id;
-        cb.onchange = () => { weeklyData[item.id] = cb.checked; saveWeekly(); };
-        const lbl = document.createElement('label');
-        lbl.htmlFor = cb.id;
-        lbl.textContent = item.label;
-        row.appendChild(cb); row.appendChild(lbl);
-        el.appendChild(row);
-      });
-    }
-
-    async function saveDaily() {
-      dailyData.date = selectedDateKey();
-      try { await sbUpsert('daily_logs', dailyData, 'date'); showSaved(); computeStreaks(); }
-      catch (e) { console.error(e); showSaved(true); }
-    }
-    async function saveWeekly() {
-      try { await sbUpsert('weekly_logs', weeklyData, 'week_key'); showSaved(); }
-      catch (e) { console.error(e); showSaved(true); }
-    }
-
-    async function computeStreaks() {
-      const habits = [
-        { id: 'noporn', label: 'No-porn streak' },
-        { id: 'wake6', label: 'Wake 6am streak' },
-        { id: 'workout', label: 'Workout streak' },
-      ];
-      let rows = [];
-      try {
-        rows = await sbGet('daily_logs', `date=lte.${todayKey}&order=date.desc&limit=370&select=*`);
-      } catch (e) { console.error(e); }
-      const byDate = {};
-      rows.forEach(r => { byDate[r.date] = r; });
-      const results = {};
-      habits.forEach(h => {
-        let streak = 0;
-        let d = new Date(today);
-        while (true) {
-          const k = dateKey(d);
-          const r = byDate[k];
-          if (r && r[h.id] === true) { streak++; d.setDate(d.getDate() - 1); }
-          else break;
-          if (streak > 365) break;
-        }
-        results[h.id] = streak;
-      });
-      const row = document.getElementById('streakRow');
-      row.innerHTML = '';
-      habits.forEach(h => {
-        const n = results[h.id];
-        const div = document.createElement('div');
-        div.className = 'streak' + (n === 0 ? ' risk' : '');
-        div.innerHTML = `<div class="n">${n}</div><div class="lbl">${h.label}</div>`;
-        row.appendChild(div);
-      });
-    }
-
-    function renderFocus() {
-      const m = today.getMonth() + 1;
-      const phase = PHASES.find(p => p.monthNum === m) || PHASES[PHASES.length - 1];
-      document.getElementById('focusText').textContent = phase.focus + ' — normal by ' + phase.normal + ', automatic by ' + phase.auto;
-    }
-    function renderPhaseTable() {
-      const m = today.getMonth() + 1;
-      const body = document.getElementById('phaseBody');
-      body.innerHTML = '';
-      PHASES.forEach(p => {
-        const tr = document.createElement('tr');
-        if (p.monthNum === m) tr.className = 'phase-current';
-        tr.innerHTML = `<td>${p.m}</td><td>${p.focus}</td><td>${p.start}</td><td>${p.normal}</td><td>${p.auto}</td>`;
-        body.appendChild(tr);
-      });
-    }
-
-    async function loadMoneyLog() {
-      try {
-        const rows = await sbGet('money_log', `order=date.desc&limit=30&select=*`);
-        const tbody = document.querySelector('#moneyTable tbody');
-        tbody.innerHTML = '';
-        rows.forEach(e => {
-          const tr = document.createElement('tr');
-          tr.innerHTML = `<td>${e.date}</td><td class="num">${Number(e.loan || 0).toLocaleString('en-IN')}</td><td class="num">${Number(e.income || 0).toLocaleString('en-IN')}</td>`;
-          tbody.appendChild(tr);
-        });
-      } catch (e) { console.error(e); }
-    }
-    async function logMoney() {
-      const loan = document.getElementById('loanInput').value;
-      const income = document.getElementById('incomeInput').value;
-      if (!loan && !income) return;
-      try {
-        await sbInsert('money_log', { date: todayKey, loan: loan || null, income: income || null });
-        document.getElementById('loanInput').value = '';
-        document.getElementById('incomeInput').value = '';
-        showSaved();
-        loadMoneyLog();
-      } catch (e) { console.error(e); showSaved(true); }
-    }
-
-    // ---------- Weekly Review ----------
-    function pctBar(label, done, total) {
-      const pct = total ? Math.round(done / total * 100) : 0;
-      const div = document.createElement('div');
-      div.style.marginBottom = '10px';
-      div.innerHTML = `<div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+// ---------- Weekly Review ----------
+function pctBar(label, done, total){
+  const pct = total? Math.round(done/total*100):0;
+  const div = document.createElement('div');
+  div.style.marginBottom='10px';
+  div.innerHTML = `<div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
       <span>${label}</span><span class="pct">${done}/${total} (${pct}%)</span></div>
     <div class="bar-outer"><div class="bar-inner" style="width:${pct}%;"></div></div>`;
-      return div;
-    }
+  return div;
+}
 
-    async function renderWeeklyReview() {
-      const mk = dateKey(weekMon), sk = dateKey(weekSun);
-      document.getElementById('weeklyRangeLbl').textContent = mk + ' to ' + sk;
-      let rows = [];
-      try { rows = await sbGet('daily_logs', `date=gte.${mk}&date=lte.${sk}&select=*`); }
-      catch (e) { console.error(e); }
-      const container = document.getElementById('weeklyBars');
-      container.innerHTML = '';
-      const currentMonth = today.getMonth() + 1;
-      let certHoursTotal = 0;
-      DAILY_ITEMS.forEach(item => {
-        if (item.fromMonth && currentMonth < item.fromMonth) return;
-        const done = rows.filter(r => r[item.id] === true).length;
-        container.appendChild(pctBar(item.label, done, 7));
-        if (item.hasHours) certHoursTotal = rows.reduce((s, r) => s + (Number(r.cert_hours) || 0), 0);
-      });
-      document.getElementById('weeklyCertHours').textContent = certHoursTotal.toFixed(1) + ' hrs logged this week';
+async function renderWeeklyReview(){
+  const mk = dateKey(weekMon), sk = dateKey(weekSun);
+  document.getElementById('weeklyRangeLbl').textContent = mk+' to '+sk;
+  let rows = [];
+  try{ rows = await sbGet('daily_logs', `date=gte.${mk}&date=lte.${sk}&select=*`); }
+  catch(e){ console.error(e); }
+  const container = document.getElementById('weeklyBars');
+  container.innerHTML = '';
+  const currentMonth = today.getMonth()+1;
+  let certHoursTotal = 0;
+  DAILY_ITEMS.forEach(item=>{
+    if(item.fromMonth && currentMonth < item.fromMonth) return;
+    const done = rows.filter(r=>r[item.id]===true).length;
+    container.appendChild(pctBar(item.label, done, 7));
+    if(item.hasHours) certHoursTotal = rows.reduce((s,r)=>s+(Number(r.cert_hours)||0),0);
+  });
+  document.getElementById('weeklyCertHours').textContent = certHoursTotal.toFixed(1)+' hrs logged this week';
 
-      let wr = {};
-      try {
-        const wrows = await sbGet('weekly_logs', `week_key=eq.${weekKey}&select=*`);
-        wr = wrows[0] || {};
-      } catch (e) { console.error(e); }
-      const wcont = document.getElementById('weeklyReviewItems');
-      wcont.innerHTML = '';
-      WEEKLY_ITEMS.forEach(item => {
-        const row = document.createElement('div');
-        row.className = 'item';
-        row.innerHTML = `<label style="flex:1;">${item.label}</label><span class="pct">${wr[item.id] ? 'done' : 'pending'}</span>`;
-        wcont.appendChild(row);
-      });
-    }
+  let wr = {};
+  try{
+    const wrows = await sbGet('weekly_logs', `week_key=eq.${weekKey}&select=*`);
+    wr = wrows[0] || {};
+  }catch(e){ console.error(e); }
+  const wcont = document.getElementById('weeklyReviewItems');
+  wcont.innerHTML = '';
+  WEEKLY_ITEMS.forEach(item=>{
+    const row = document.createElement('div');
+    row.className='item';
+    row.innerHTML = `<label style="flex:1;">${item.label}</label><span class="pct">${wr[item.id]? 'done':'pending'}</span>`;
+    wcont.appendChild(row);
+  });
+}
 
-    // ---------- Monthly Review ----------
-    async function renderMonthlyReview() {
-      const ms = dateKey(monthStart), me = dateKey(monthEnd);
-      document.getElementById('monthlyRangeLbl').textContent = ms + ' to ' + me;
-      const daysInMonth = monthEnd.getDate();
-      let rows = [];
-      try { rows = await sbGet('daily_logs', `date=gte.${ms}&date=lte.${me}&select=*`); }
-      catch (e) { console.error(e); }
-      const container = document.getElementById('monthlyBars');
-      container.innerHTML = '';
-      const currentMonth = today.getMonth() + 1;
-      let certHoursTotal = 0;
-      DAILY_ITEMS.forEach(item => {
-        if (item.fromMonth && currentMonth < item.fromMonth) return;
-        const done = rows.filter(r => r[item.id] === true).length;
-        container.appendChild(pctBar(item.label, done, today.getDate()));
-        if (item.hasHours) certHoursTotal = rows.reduce((s, r) => s + (Number(r.cert_hours) || 0), 0);
-      });
-      document.getElementById('monthlyCertHours').textContent = certHoursTotal.toFixed(1) + ' cumulative hrs this month';
+// ---------- Monthly Review ----------
+async function renderMonthlyReview(){
+  const ms = dateKey(monthStart), me = dateKey(monthEnd);
+  document.getElementById('monthlyRangeLbl').textContent = ms+' to '+me;
+  const daysInMonth = monthEnd.getDate();
+  let rows = [];
+  try{ rows = await sbGet('daily_logs', `date=gte.${ms}&date=lte.${me}&select=*`); }
+  catch(e){ console.error(e); }
+  const container = document.getElementById('monthlyBars');
+  container.innerHTML = '';
+  const currentMonth = today.getMonth()+1;
+  let certHoursTotal = 0;
+  DAILY_ITEMS.forEach(item=>{
+    if(item.fromMonth && currentMonth < item.fromMonth) return;
+    const done = rows.filter(r=>r[item.id]===true).length;
+    container.appendChild(pctBar(item.label, done, today.getDate()));
+    if(item.hasHours) certHoursTotal = rows.reduce((s,r)=>s+(Number(r.cert_hours)||0),0);
+  });
+  document.getElementById('monthlyCertHours').textContent = certHoursTotal.toFixed(1)+' cumulative hrs this month';
 
-      let mrows = [];
-      try { mrows = await sbGet('money_log', `date=gte.${ms}&date=lte.${me}&order=date.asc&select=*`); }
-      catch (e) { console.error(e); }
-      const tbody = document.querySelector('#monthlyMoneyTable tbody');
-      tbody.innerHTML = '';
-      mrows.forEach(e => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `<td>${e.date}</td><td class="num">${Number(e.loan || 0).toLocaleString('en-IN')}</td><td class="num">${Number(e.income || 0).toLocaleString('en-IN')}</td>`;
-        tbody.appendChild(tr);
-      });
-      const deltaEl = document.getElementById('monthlyMoneyDelta');
-      if (mrows.length >= 2) {
-        const first = mrows[0], last = mrows[mrows.length - 1];
-        const loanDelta = (Number(first.loan || 0) - Number(last.loan || 0));
-        deltaEl.textContent = `Loan reduced by ₹${loanDelta.toLocaleString('en-IN')} this month (₹${Number(first.loan || 0).toLocaleString('en-IN')} → ₹${Number(last.loan || 0).toLocaleString('en-IN')})`;
-      } else {
-        deltaEl.textContent = 'Log at least 2 entries this month to see trend.';
-      }
-    }
+  let mrows = [];
+  try{ mrows = await sbGet('money_log', `date=gte.${ms}&date=lte.${me}&order=date.asc&select=*`); }
+  catch(e){ console.error(e); }
+  const tbody = document.querySelector('#monthlyMoneyTable tbody');
+  tbody.innerHTML='';
+  mrows.forEach(e=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${e.date}</td><td class="num">${Number(e.loan||0).toLocaleString('en-IN')}</td><td class="num">${Number(e.income||0).toLocaleString('en-IN')}</td>`;
+    tbody.appendChild(tr);
+  });
+  const deltaEl = document.getElementById('monthlyMoneyDelta');
+  if(mrows.length>=2){
+    const first = mrows[0], last = mrows[mrows.length-1];
+    const loanDelta = (Number(first.loan||0) - Number(last.loan||0));
+    deltaEl.textContent = `Loan reduced by ₹${loanDelta.toLocaleString('en-IN')} this month (₹${Number(first.loan||0).toLocaleString('en-IN')} → ₹${Number(last.loan||0).toLocaleString('en-IN')})`;
+  } else {
+    deltaEl.textContent = 'Log at least 2 entries this month to see trend.';
+  }
+}
 
-    renderFocus();
-    renderPhaseTable();
-    loadToday();
-    loadMoneyLog();
-  </script>
+renderFocus();
+renderPhaseTable();
+loadToday();
+loadMoneyLog();
+</script>
 </body>
-
 </html>
